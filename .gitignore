@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+bench/data/
+test-results/
+playwright-report/
+.vercel
+.env*
+.DS_Store
+*.tsbuildinfo
+review/
+AGENTS.md
+CLAUDE.md
+.claude/
+*.log

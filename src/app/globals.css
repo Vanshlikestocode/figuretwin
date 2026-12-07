@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* Histology on a bright slide. Eosin = the field. Haematoxylin = ink and action. Fast green = "these two match", nothing else. */
+@theme {
+  --color-slide: #fff4f8; --color-paper: #ffffff; --color-blush: #ffdce9;
+  --color-eosin: #f78fb7; --color-eosin-deep: #d93a7c;
+  --color-ink: #2b1150; --color-haem: #4a1f8c; --color-muted: #5f4a7d; --color-line: #ecc5d8;
+  --color-match: #00e08a; --color-match-ink: #00613c;
+  --font-display: var(--font-gabarito); --font-sans: var(--font-instrument);
+  --ease-lens: cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+html { background: var(--color-slide); color: var(--color-ink); scroll-behavior: auto; -webkit-text-size-adjust: 100%; }
+body { font-family: var(--font-sans), sans-serif; font-size: 1.0625rem; line-height: 1.5; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+h1, h2, h3, .display { font-family: var(--font-display), sans-serif; font-weight: 800; letter-spacing: -0.025em; line-height: 0.98; text-wrap: balance; }
+:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; border-radius: 8px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px; padding: 0 1.35rem; border-radius: 999px; font-weight: 650; font-family: var(--font-display); font-size: 1.0625rem; background: var(--color-ink); color: #fff; transition: transform 0.18s var(--ease-lens), background 0.18s; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--color-haem); } .btn:active { transform: scale(0.96); } .btn:disabled { opacity: 0.5; cursor: default; }
+.btn.soft { background: var(--color-paper); color: var(--color-ink); } .btn.soft:hover { background: var(--color-blush); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
