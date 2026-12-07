@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Counter from "./vendor/Counter";
 import { CellChart } from "./CellChart";
 import { inbox } from "@/lib/inbox";
+import { warm } from "@/lib/decode";
 import { Engine, type Panel } from "@/lib/engine";
 import { cellsOf, poseOf } from "@/scene/pose";
 import type { Slide } from "@/scene/slide";
@@ -14,12 +15,12 @@ interface Result { turn: number; mirror: boolean; size: number; agree: number; b
 const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
 export function Landing() {
-  const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), slide = useRef<Slide | null>(null), engine = useRef<Engine | null>(null), ready = useRef<Promise<Panel[]> | null>(null), busy = useRef(false), dealt = useRef(0), told = useRef(false);
+  const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), slide = useRef<Slide | null>(null), engine = useRef<Engine | null>(null), ready = useRef<Promise<Panel[]> | null>(null), busy = useRef(false), dealt = useRef(0), told = useRef(false), solved = useRef(false), spot = useRef(0);
   const [phase, setPhase] = useState<Phase>("loading"), [say, setSay] = useState(""), [secs, setSecs] = useState(0), [res, setRes] = useState<Result | null>(null), [count, setCount] = useState(0), [held, setHeld] = useState<number | null>(null), [tries, setTries] = useState(0), [s, setS] = useState(0), [over, setOver] = useState(false);
   const router = useRouter(), started = useRef(0);
 
   const read = useCallback(() => {
-    const sl = slide.current!, en = engine.current!, deal = ++dealt.current; told.current = false;
+    const sl = slide.current!, en = engine.current!, deal = ++dealt.current; told.current = false; solved.current = false; sl.setScroll(0);
     ready.current = Promise.all(sl.tiles.map(async (_, i) => { const img = await sl.pixels(i); return (await en.prep(img, [{ x: 0, y: 0, w: img.w, h: img.h, kind: "photo" }], i))[0]; }));
     ready.current.catch(() => { if (deal === dealt.current) setPhase("flat"); });
     started.current = performance.now(); setSecs(0); setTries(0); setRes(null); setSay(""); setCount(sl.count); setHeld(null); setPhase("play");
@@ -35,7 +36,7 @@ export function Landing() {
       const all = await ready.current, t0 = performance.now(), list = guess ? [all[guess[0]], all[guess[1]]] : all;
       const hits = await en.compare(list, () => {}), hit = hits.find((h) => { const p = guess ? [guess[h.i], guess[h.j]] : [h.i, h.j]; return p.includes(sl.twin.a) && p.includes(sl.twin.b); }), took = (performance.now() - t0) / 1000;
       if (!hit) {
-        if (guess) { sl.reject(...guess); setTries((n) => n + 1); setSay("Different tissue. Try another pair."); } else if (!quiet) setPhase("missed");
+        if (guess && !(guess.includes(sl.twin.a) && guess.includes(sl.twin.b))) { sl.reject(...guess); setTries((n) => n + 1); setSay("Different tissue. Try another pair."); } else setPhase("missed");
         return;
       }
       const [i, j] = guess ? [guess[hit.i], guess[hit.j]] : [hit.i, hit.j], { a } = sl.twin, size = 256;
@@ -43,7 +44,7 @@ export function Landing() {
       let m = hit.m, A = all[i], B = all[j];
       if (i !== a) { const back = (await en.compare([all[j], all[i]], () => {}))[0]; if (back) { m = back.m; A = all[j]; B = all[i]; } }
       const f = poseOf(m, A, B, size);
-      sl.solve(f, cellsOf(m, A, size), !quiet); told.current = true;
+      sl.solve(f, cellsOf(m, A, size), !quiet); told.current = true; solved.current = true; sl.setScroll(spot.current);
       const ok = m.blocks.ok.filter((v) => v === 1).length, seen = m.blocks.ok.filter((v) => v >= 0).length;
       setRes({ turn: Math.abs(Math.round(f.rotation)), mirror: f.mirror, size: f.zoom, agree: ok, blocks: seen, pairs: guess ? 1 : (all.length * (all.length - 1)) / 2, secs: took, byYou: !!guess });
       if (!quiet) setPhase("found");
@@ -51,7 +52,7 @@ export function Landing() {
   }, []);
 
   useEffect(() => {
-    let gone = false; const c = canvas.current!;
+    warm(); let gone = false; const c = canvas.current!;
     (async () => {
       try {
         const { Slide } = await import("@/scene/slide"); if (gone) return;
@@ -70,7 +71,8 @@ export function Landing() {
       const el = stage.current; if (!el) return;
       const p = Math.max(0, -el.getBoundingClientRect().top) / innerHeight; // screens scrolled into the stage
       const v = p < 1.6 ? p / 1.6 : p < 2 ? 1 : p < 3.4 ? 1 + (p - 2) / 1.4 : 2 + (p - 3.4) / 0.6;
-      const n = Math.min(3, v); setS(n); slide.current?.setScroll(n); if (n > 0.01) void check(undefined, true);
+      const n = Math.min(3, v); spot.current = n; setS(n); slide.current?.setScroll(solved.current ? n : 0); // the story is the real result, so it waits for one
+      if (n > 0.01) void check(undefined, true);
     };
     on(); addEventListener("scroll", on, { passive: true }); return () => removeEventListener("scroll", on);
   }, [check]);
@@ -81,10 +83,10 @@ export function Landing() {
   }, [router]);
 
   const open = (f: FileList | null) => { if (f?.length) { inbox.put([...f]); router.push("/check"); } };
-  const again = () => { slide.current?.deal(); slide.current?.setScroll(s); read(); };
+  const again = () => { slide.current?.deal(); read(); };
   const show = (from: number, to: number) => Math.max(0, Math.min(1, (s - from) / 0.12, (to - s) / 0.12));
-  const heroOn = Math.max(0, 1 - s / 0.18), foundOn = phase === "found" ? Math.max(0, 1 - Math.max(0, s - 1.05) / 0.12) : show(0.35, 1.2), pixOn = show(1.4, 2.25), night = Math.max(0, Math.min(1, (s - 1.05) / 0.4)) * (1 - Math.max(0, Math.min(1, (s - 2.2) / 0.5)));
-  const bright = phase === "found" || s > 0.3 ? 1 : 0;
+  const still = phase === "flat" || phase === "missed", heroOn = still ? 1 : Math.max(0, 1 - s / 0.18), foundOn = !res ? 0 : phase === "found" ? Math.max(0, 1 - Math.max(0, s - 1.05) / 0.12) : show(0.35, 1.2), pixOn = res ? show(1.4, 2.25) : 0, night = !res ? 0 : Math.max(0, Math.min(1, (s - 1.05) / 0.4)) * (1 - Math.max(0, Math.min(1, (s - 2.2) / 0.5)));
+  const bright = phase === "found" || (res && s > 0.3) ? 1 : 0;
 
   return (
     <main>
@@ -93,7 +95,7 @@ export function Landing() {
         <nav aria-label="Main" className="flex items-center gap-2"><a href="#proof" className="btn soft max-sm:!hidden">How often it misses</a><Link href="/check" className={night > 0.4 ? "btn soft" : "btn"}>Check my figures</Link></nav>
       </header>
 
-      <div ref={stage} className="relative h-[500vh]">
+      <div ref={stage} className={`relative ${still ? "h-svh" : "h-[500vh]"}`}>
         <div className="sticky top-0 h-svh overflow-hidden transition-colors duration-1000" style={{ background: bright ? "var(--color-slide)" : "var(--color-eosin)" }}>
           <div className="absolute inset-0 bg-ink" style={{ opacity: night }} />
           <picture><source media="(max-width: 719px)" srcSet="/poster-phone.webp" /><img src="/poster.webp" alt="" className="absolute inset-0 h-full w-full object-cover transition-opacity duration-1000" style={{ opacity: phase === "loading" || phase === "flat" ? heroOn : 0 }} /></picture>
@@ -107,7 +109,7 @@ export function Landing() {
               <p className="mt-3 max-w-[34ch] text-[clamp(1.05rem,1.35vw,1.3rem)] font-medium leading-snug">{phase === "flat" ? "One has been turned and flipped. FigureTwin finds that in your own figures." : <>One was turned and flipped. <span className="pointer-coarse:hidden">Drag it onto its twin.</span><span className="hidden pointer-coarse:inline">Tap both.</span></>}</p>
               <div className="pointer-events-auto mt-5 flex flex-wrap items-center gap-3">
                 {phase === "flat" ? <Link href="/check?demo=1" className="btn">Try the demo</Link> : phase === "missed" ? <button className="btn" onClick={again}>Missed it. Deal again</button> : <button className="btn" disabled={phase !== "play"} onClick={() => void check()}>{phase === "finding" ? "Comparing every pair..." : "Find it for me"}</button>}
-                <span aria-live="polite" className="font-semibold tabular-nums">{held !== null ? "Now its twin" : say || (tries === 0 && secs > 3 ? `${secs} seconds and counting` : "")}</span>
+                <span className="font-semibold tabular-nums"><span role="status">{held !== null ? "Now its twin" : say}</span>{held === null && !say && tries === 0 && secs > 3 && `${secs} seconds and counting`}</span>
               </div>
             </div>
           )}
@@ -120,7 +122,7 @@ export function Landing() {
                 <div><dt className="text-sm font-semibold text-muted">Mirrored</dt><dd className="display text-[clamp(1.8rem,3vw,3rem)]">{res.mirror ? "Yes" : "No"}</dd></div>
                 <div><dt className="text-sm font-semibold text-muted">Resized</dt><dd className="display text-[clamp(1.8rem,3vw,3rem)]"><Counter value={foundOn > 0.3 ? res.size : 1} decimals={2} suffix="×" fontSize="1em" fontWeight={800} /></dd></div>
               </dl>
-              <p className="mt-4 max-w-[38ch] font-medium">{res.byYou ? `${tries ? `After ${tries} wrong ${tries === 1 ? "pair" : "pairs"}. ` : ""}Your paper has more pictures than this.` : `FigureTwin compared ${res.pairs} pairs in ${res.secs < 0.1 ? "under 0.1" : res.secs.toFixed(1)} seconds, on your computer.`}</p>
+              <p className="mt-4 max-w-[38ch] font-medium">{res.byYou ? `${tries ? `After ${tries} wrong ${tries === 1 ? "pair" : "pairs"}. ` : ""}Your paper has more pictures than this.` : `FigureTwin compared ${res.pairs} pairs in ${res.secs < 0.1 ? "under 0.1" : res.secs.toFixed(1)} seconds, on your device.`}</p>
               <div className="pointer-events-auto mt-5 flex flex-wrap gap-3"><Link href="/check" className="btn">Now check my figures</Link>{phase === "found" && <button className="btn soft" onClick={again}>Play again</button>}</div>
             </>}
           </div>

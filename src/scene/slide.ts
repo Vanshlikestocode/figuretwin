@@ -64,6 +64,7 @@ export class Slide {
   private hot: number | null = null; private sel: number | null = null; private drag: number | null = null; private downAt = { x: 0, y: 0, t: 0 }; private moved = false;
   private solveT = 0; private solving = false; private frozen = false; private tilt = new THREE.Vector2(); private visible = true;
   private found: Found = { rotation: 0, mirror: false, zoom: 1, cx: 0, cy: 0 };
+  private seen = new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.wake(); });
   scroll = 0; // 0 play, 1 aligned, 2 pixels, 3 gone
   private cells = new THREE.DataTexture(new Uint8Array(256).fill(255), 16, 16, THREE.RedFormat);
 
@@ -73,7 +74,7 @@ export class Slide {
     this.cells.needsUpdate = true; this.resize(); this.deal();
     canvas.addEventListener("pointermove", this.move); canvas.addEventListener("pointerdown", this.down); addEventListener("pointerup", this.up); addEventListener("pointercancel", this.cancel);
     canvas.addEventListener("pointerleave", this.leave); addEventListener("resize", this.resize); document.addEventListener("visibilitychange", this.wake);
-    new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.wake(); }).observe(canvas);
+    this.seen.observe(canvas);
     this.t0 = performance.now(); this.wake();
   }
   get count() { return this.tiles.length; }
@@ -213,6 +214,6 @@ export class Slide {
   };
   dispose() {
     cancelAnimationFrame(this.raf); this.visible = false; removeEventListener("pointerup", this.up); removeEventListener("pointercancel", this.cancel); removeEventListener("resize", this.resize); document.removeEventListener("visibilitychange", this.wake);
-    for (const t of this.tiles) t.rt.dispose(); this.r.dispose();
+    this.seen.disconnect(); for (const t of this.tiles) { t.rt.dispose(); t.mesh.material.dispose(); t.mesh.geometry.dispose(); t.shadow.material.dispose(); t.shadow.geometry.dispose(); } this.r.dispose();
   }
 }

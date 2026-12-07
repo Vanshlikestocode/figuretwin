@@ -42,7 +42,7 @@ describe("results", () => {
   it("groups four or more panels that all look alike", () => { const [a, b, c, d, e, f] = [0, 1, 2, 3, 4, 5].map(box); expect(crowds([pair(a, b), pair(b, c), pair(c, d), pair(e, f)])).toHaveLength(1); expect(crowds([pair(a, b), pair(b, c)])).toHaveLength(0); });
   it("describes a change in words", () => expect(facts(m)).toEqual(["mirrored", "turned 90°", "1.50× larger"]));
   it("never lets a file name or note run as code in the report", () => {
-    const evil = `<img src=x onerror="alert(1)">`, fig = { id: 0, name: evil, boxes: [box(0), box(1)] } as unknown as Fig, html = report([fig], [{ ...pair(box(0), box(1)), choice: "purpose", note: evil }], new Date(0), () => "data:,");
+    const evil = `<img src=x onerror="alert(1)">`, fig = { id: 0, name: evil, boxes: [box(0), box(1)] } as unknown as Fig, html = report([fig], [{ ...pair(box(0), box(1)), choice: "purpose", note: evil }], { total: 1, missed: [evil] }, new Date(0), () => "data:,");
     expect(html).not.toContain(evil); expect(html).toContain(esc(evil)); expect(html).toContain("not proof"); expect(html).not.toMatch(/fraud|misconduct/i);
   });
 });

@@ -1,6 +1,6 @@
 # FigureTwin
 
-Check your own paper's figures for panels that look alike before you submit: reused, turned, flipped, resized or overlapping. Nothing leaves your computer.
+Check your own paper's figures for panels that look alike before you submit: reused, turned, flipped, resized or overlapping. Nothing leaves your device.
 
 It shows look-alikes; you decide what they mean. No matches isn't proof, and it doesn't search published papers.
 
@@ -16,6 +16,8 @@ The site shows every result. The paper list and per-paper results aren't publish
     npm run dev        # http://localhost:3914
     npm test           # unit tests
     npm run build && npm run e2e
+
+Set `NEXT_PUBLIC_SITE_URL` to the live address when building, for link previews. Nothing else needs setting.
 
 ## Pictures
 

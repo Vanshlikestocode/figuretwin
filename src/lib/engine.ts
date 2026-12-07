@@ -4,20 +4,21 @@ import type { Box, Rgba } from "../engine/image";
 import type { PanelBox } from "../engine/split";
 
 export type { Hit, Panel };
+export class EngineDown extends Error { constructor() { super("The checker stopped working."); } }
 
 /** The engine, off the main thread. Work goes to whichever worker is free. */
 export class Engine {
-  private pool: { w: Worker; busy: number }[]; private wait = new Map<number, { ok: (v: never) => void; no: (e: Error) => void }>(); private n = 0; private dead = false;
+  private pool: { w: Worker; busy: number }[]; private wait = new Map<number, { ok: (v: never) => void; no: (e: Error) => void }>(); private n = 0; dead = false;
   constructor(size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency ?? 4) - 1))) {
     this.pool = Array.from({ length: size }, () => {
       const w = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" }), slot = { w, busy: 0 };
       w.onmessage = (e: MessageEvent<{ id: number; out?: never; error?: string }>) => { slot.busy--; const p = this.wait.get(e.data.id); this.wait.delete(e.data.id); if (e.data.error) p?.no(new Error(e.data.error)); else p?.ok(e.data.out as never); };
-      w.onerror = () => { this.dead = true; for (const p of this.wait.values()) p.no(new Error("The checker stopped working. Reload the page to try again.")); this.wait.clear(); };
+      w.onerror = () => { this.dead = true; for (const p of this.wait.values()) p.no(new EngineDown()); this.wait.clear(); };
       return slot;
     });
   }
   private ask<T>(ask: Ask, slot = this.pool.reduce((a, b) => (b.busy < a.busy ? b : a))): Promise<T> {
-    if (this.dead) return Promise.reject(new Error("The checker stopped working. Reload the page to try again."));
+    if (this.dead) return Promise.reject(new EngineDown());
     return new Promise<T>((ok, no) => { const id = ++this.n; this.wait.set(id, { ok: ok as (v: never) => void, no }); slot.busy++; slot.w.postMessage({ id, ask }); });
   }
   split(img: Rgba, blank: Box[] = []) { return this.ask<PanelBox[]>({ do: "split", img, blank }); }

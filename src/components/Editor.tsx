@@ -27,7 +27,7 @@ export function Editor({ fig, close, save, again }: { fig: Fig; close: () => voi
   const end = () => { const g = grab.current; grab.current = null; if (g?.kind === "draw") setBoxes((l) => { const b = l[g.i]; return b && b.w * b.h < (W * H) / 2500 ? l.filter((_, k) => k !== g.i) : l; }); };
   const key = (e: React.KeyboardEvent, i: number) => {
     const d = e.shiftKey ? 20 : 4, b = boxes[i], go: Record<string, [number, number]> = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }, m = go[e.key];
-    if (m) { e.preventDefault(); set(i, e.altKey ? { ...b, w: b.w + m[0], h: b.h + m[1] } : { ...b, x: b.x + m[0], y: b.y + m[1] }); } else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); drop(i); }
+    if (m) { e.preventDefault(); if (!e.repeat) keep(); set(i, e.altKey ? { ...b, w: b.w + m[0], h: b.h + m[1] } : { ...b, x: b.x + m[0], y: b.y + m[1] }); } else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); drop(i); }
   };
   const u = Math.max(W, H) / 100;
   return (
