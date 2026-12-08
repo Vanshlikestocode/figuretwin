@@ -1,5 +1,9 @@
 # FigureTwin
 
+**[Try it live](https://figuretwin.vercel.app)**: no sign-up needed.
+
+[![FigureTwin home page](docs/images/home.jpg)](https://figuretwin.vercel.app)
+
 Check your own paper's figures for panels that look alike before you submit: reused, turned, flipped, resized or overlapping. Nothing leaves your device.
 
 It shows look-alikes; you decide what they mean. No matches isn't proof, and it doesn't search published papers.
